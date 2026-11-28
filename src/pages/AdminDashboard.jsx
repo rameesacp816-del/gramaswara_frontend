@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../api/axios";
+import OfficerSidebar from "../components/OfficerSidebar";
 
 const STATUS_OPTIONS = ["Pending Verification", "Verified", "Submitted", "Rejected"];
 const STATUS_CLASS = {
@@ -95,36 +96,13 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
 
   return (
     <div className="officer-panel">
-      {sidebarOpen && <button className="panel-backdrop" aria-label="Close menu" onClick={() => setSidebarOpen(false)} />}
-
-      <aside className={`officer-sidebar${sidebarOpen ? " open" : ""}`}>
-        <div className="officer-brand">
-          <span className="officer-brand-mark">🌾</span>
-          <div>
-            <strong>Gramaswara</strong>
-            <small>Officer Panel</small>
-          </div>
-        </div>
-
-        <nav className="officer-nav" aria-label="Officer navigation">
-          <button className={view === "dashboard" ? "active" : ""} onClick={() => navigate("/officer/dashboard")}>
-            <span>▦</span> Dashboard
-          </button>
-          <button className={view === "applications" ? "active" : ""} onClick={() => openApplications("")}>
-            <span>▤</span> Applications
-          </button>
-          <button onClick={() => navigate("/officer/services")}><span>◆</span> Services</button>
-        </nav>
-
-        <div className="officer-profile">
-          <div className="officer-avatar">{adminName.charAt(0).toUpperCase()}</div>
-          <div>
-            <strong>{adminName}</strong>
-            <small>Village Officer</small>
-          </div>
-          <button onClick={handleLogout} title="Logout" aria-label="Logout">⏻</button>
-        </div>
-      </aside>
+      <OfficerSidebar
+        active={view === "applications" ? "applications" : "dashboard"}
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onLogout={handleLogout}
+        adminName={adminName}
+      />
 
       <main className="officer-main">
         <button className="officer-menu mobile-only" onClick={() => setSidebarOpen(true)} aria-label="Open menu">☰</button>

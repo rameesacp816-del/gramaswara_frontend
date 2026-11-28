@@ -11,6 +11,8 @@ import TrackApplication from "./pages/TrackApplication";
 import AdminLogin from "./pages/AdminLogin";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminServices from "./pages/AdminServices";
+import AdminCategories from "./pages/AdminCategories";
+import AdminFees from "./pages/AdminFees";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -50,6 +52,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AdminServices lang={lang} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/officer/categories"
+            element={
+              <ProtectedRoute>
+                <AdminCategories lang={lang} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/officer/fees"
+            element={
+              <ProtectedRoute>
+                <AdminFees lang={lang} />
               </ProtectedRoute>
             }
           />
