@@ -13,6 +13,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import AdminServices from "./pages/AdminServices";
 import AdminCategories from "./pages/AdminCategories";
 import AdminFees from "./pages/AdminFees";
+import AdminRevenue from "./pages/AdminRevenue";
 import NotFound from "./pages/NotFound";
 
 export default function App() {
@@ -68,6 +69,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AdminFees lang={lang} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/officer/revenue"
+            element={
+              <ProtectedRoute>
+                <AdminRevenue lang={lang} />
               </ProtectedRoute>
             }
           />

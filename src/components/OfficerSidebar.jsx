@@ -6,6 +6,7 @@ const NAV_ITEMS = [
   { id: "services", label: "Services", path: "/officer/services", icon: "◆" },
   { id: "categories", label: "Categories", path: "/officer/categories", icon: "◇" },
   { id: "fees", label: "Fee Management", path: "/officer/fees", icon: "₹" },
+  { id: "revenue", label: "Revenue", path: "/officer/revenue", icon: "↗" },
 ];
 
 export default function OfficerSidebar({
