@@ -67,6 +67,14 @@ export default function TrackApplication({ lang }) {
               {lang === "ml" ? result.serviceName_ml : result.serviceName_en}
             </h3>
             <span className={`status-pill ${STATUS_CLASS[result.status]}`}>{result.status}</span>
+            {result.payment && (
+              <p style={{ marginTop: 14, fontSize: "0.88rem" }}>
+                <strong>{lang === "ml" ? "പേയ്മെന്റ്:" : "Payment:"}</strong>{" "}
+                {result.payment.status === "paid"
+                  ? `${lang === "ml" ? "അടച്ചു" : "Paid"} · ₹${(result.payment.amountPaise / 100).toFixed(2)}`
+                  : lang === "ml" ? "ആവശ്യമില്ല" : "Not required"}
+              </p>
+            )}
             {result.remarks && (
               <p style={{ marginTop: 14, fontSize: "0.9rem", color: "var(--color-ink-soft)" }}>
                 {result.remarks}

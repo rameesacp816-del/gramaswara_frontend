@@ -34,6 +34,48 @@ const LANGUAGE_NOT_UNDERSTOOD = {
   ml: "എനിക്ക് മനസ്സിലായില്ല, അതിനാൽ നിലവിലെ ഭാഷയിൽ തുടരാം. മുകളിലെ ഭാഷാ ബട്ടൺ ഉപയോഗിച്ച് എപ്പോൾ വേണമെങ്കിലും മാറ്റാം.",
 };
 
+function loadRazorpayCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    let script = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    const handleLoad = () => {
+      if (window.Razorpay) {
+        if (script) script.dataset.loaded = "true";
+        resolve();
+      } else {
+        script?.remove();
+        reject(new Error("Razorpay Checkout could not be loaded."));
+      }
+    };
+    const handleError = () => {
+      script?.remove();
+      reject(new Error("Could not load Razorpay Checkout."));
+    };
+
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+    } else if (script.dataset.loaded === "true") {
+      handleLoad();
+      return;
+    }
+
+    script.addEventListener("load", handleLoad, { once: true });
+    script.addEventListener("error", handleError, { once: true });
+    if (!script.isConnected) document.body.appendChild(script);
+  });
+}
+
+function formatServiceFee(amount) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
 export default function VoiceAssistant({ lang, setLang }) {
   const t = strings[lang];
   const [searchParams] = useSearchParams();
@@ -45,6 +87,9 @@ export default function VoiceAssistant({ lang, setLang }) {
   const [textValue, setTextValue] = useState("");
   const [currentService, setCurrentService] = useState(null);
   const [applicationResult, setApplicationResult] = useState(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [pendingPayment, setPendingPayment] = useState(null);
   const [showServiceChoices, setShowServiceChoices] = useState(false);
   const [collectedAnswers, setCollectedAnswers] = useState({});
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -197,6 +242,8 @@ export default function VoiceAssistant({ lang, setLang }) {
     activeRef.current = true;
     setMessages([]);
     setApplicationResult(null);
+    setPaymentError("");
+    setPendingPayment(null);
     setShowServiceChoices(false);
     answersRef.current = {};
     transcriptRef.current = [];
@@ -379,6 +426,30 @@ export default function VoiceAssistant({ lang, setLang }) {
     await say(summary);
     if (!activeRef.current) return;
 
+    if (service.isFreeService) {
+      await say(
+        convLangRef.current === "ml"
+          ? "ഈ സേവനം സൗജന്യമാണ്. പേയ്മെന്റ് ആവശ്യമില്ല."
+          : "This service is free. No payment is required."
+      );
+    } else if (typeof service.feeTotal !== "number" || !Number.isFinite(service.feeTotal) || service.feeTotal < 1) {
+      await say(
+        convLangRef.current === "ml"
+          ? "ഈ സേവനത്തിന് ഉദ്യോഗസ്ഥൻ കുറഞ്ഞത് ഒരു രൂപയുടെ ആകെ ഫീസ് ക്രമീകരിച്ചിട്ടില്ല. ദയവായി പഞ്ചായത്ത് ഓഫീസുമായി ബന്ധപ്പെടുക."
+          : "The officer has not configured a total fee of at least ₹1 for this service. Please contact the Panchayat office."
+      );
+      await endCallGracefully();
+      return;
+    } else {
+      const fee = formatServiceFee(service.feeTotal);
+      await say(
+        convLangRef.current === "ml"
+          ? `ഉദ്യോഗസ്ഥൻ ക്രമീകരിച്ച സേവനത്തിന്റെ ആകെ ഫീസ് ${fee} ആണ്. അപേക്ഷ സമർപ്പിക്കുന്നതിന് മുമ്പ് സുരക്ഷിത പേയ്മെന്റ് പൂർത്തിയാക്കണം.`
+          : `The officer-configured total fee is ${fee}. Secure payment is required before your application can be submitted.`
+      );
+    }
+
+    if (!activeRef.current) return;
     const confirmQ =
       convLangRef.current === "ml"
         ? "അപേക്ഷ സമർപ്പിക്കട്ടെ? അതെ അല്ലെങ്കിൽ ഇല്ല."
@@ -397,32 +468,118 @@ export default function VoiceAssistant({ lang, setLang }) {
     }
   };
 
-  const submitApplication = async (service) => {
+  const submitApplication = async (service, retryState = null) => {
+    if (paymentBusy) return;
+
+    const payload = retryState?.payload || {
+      serviceKey: service.key,
+      answers: answersRef.current,
+      callerPhone: answersRef.current.phone_number || "",
+      language: convLangRef.current,
+      transcript: transcriptRef.current,
+    };
+    let order = retryState?.order || null;
+
+    setPaymentBusy(true);
+    setPaymentError("");
     try {
-      const payload = {
-        serviceKey: service.key,
-        answers: answersRef.current,
-        callerPhone: answersRef.current.phone_number || "",
-        language: convLangRef.current,
-        transcript: transcriptRef.current,
-      };
-      const res = await api.post("/applications", payload);
-      setApplicationResult(res.data);
+      let submittedApplication;
+      if (service.isFreeService) {
+        const res = await api.post("/applications", payload);
+        submittedApplication = res.data;
+      } else if (retryState?.paymentResponse) {
+        const res = await api.post("/payments/verify", retryState.paymentResponse);
+        submittedApplication = res.data;
+      } else {
+        await loadRazorpayCheckout();
+        if (!order) {
+          const orderResponse = await api.post("/payments/orders", payload);
+          order = orderResponse.data;
+        }
+        setPendingPayment({ service, payload, order });
+
+        submittedApplication = await new Promise((resolve, reject) => {
+          let verificationStarted = false;
+          const checkout = new window.Razorpay({
+            key: order.keyId,
+            amount: order.amount,
+            currency: order.currency,
+            name: "Gramaswara",
+            description: convLangRef.current === "ml" ? order.serviceName_ml : order.serviceName_en,
+            order_id: order.orderId,
+            prefill: {
+              contact: payload.callerPhone || "",
+            },
+            notes: { serviceKey: service.key },
+            theme: { color: "#14532D" },
+            handler: async (paymentResponse) => {
+              verificationStarted = true;
+              try {
+                const verified = await api.post("/payments/verify", paymentResponse);
+                resolve(verified.data);
+              } catch (verificationError) {
+                reject({ paymentResponse, verificationError, order });
+              }
+            },
+            modal: {
+              ondismiss: () => {
+                if (!verificationStarted) reject(new Error("Payment checkout was closed."));
+              },
+            },
+          });
+          checkout.on("payment.failed", (paymentFailure) => {
+            reject(new Error(paymentFailure.error?.description || "Razorpay payment failed."));
+          });
+          checkout.open();
+        });
+      }
+
+      setApplicationResult(submittedApplication);
+      setPendingPayment(null);
 
       const confirmMsg =
         convLangRef.current === "ml"
-          ? `നിങ്ങളുടെ അപേക്ഷ സമർപ്പിച്ചു. നിങ്ങളുടെ അപേക്ഷ ഐഡി ${res.data.applicationId} ആണ്. ഈ നമ്പർ SMS ആയി അയക്കും.`
-          : `Your application has been submitted. Your application ID is ${res.data.applicationId}. This will also be sent to you by SMS.`;
+          ? `നിങ്ങളുടെ അപേക്ഷ ${service.isFreeService ? "സമർപ്പിച്ചു" : "പേയ്മെന്റ് സ്ഥിരീകരിച്ച് സമർപ്പിച്ചു"}. അപേക്ഷ ഐഡി ${submittedApplication.applicationId} ആണ്.`
+          : `Your ${service.isFreeService ? "free " : "paid "}application has been submitted. Your application ID is ${submittedApplication.applicationId}.`;
       await say(confirmMsg);
       setCallState("ended");
-    } catch {
+    } catch (submissionError) {
+      const verificationError = submissionError?.verificationError;
+      const error = verificationError || submissionError;
+      const message =
+        error?.response?.data?.message ||
+        error?.message ||
+        (service.isFreeService
+          ? convLangRef.current === "ml"
+            ? "അപേക്ഷ സമർപ്പിക്കാൻ കഴിഞ്ഞില്ല. വീണ്ടും ശ്രമിക്കുക."
+            : "The application could not be submitted. Please try again."
+          : convLangRef.current === "ml"
+            ? "പേയ്മെന്റ് പൂർത്തിയായില്ല. വീണ്ടും ശ്രമിക്കുക."
+            : "Payment could not be completed. Please try again.");
+      setPaymentError(message);
+      setPendingPayment({
+        service,
+        payload,
+        ...(order ? { order } : {}),
+        ...(submissionError?.paymentResponse ? { paymentResponse: submissionError.paymentResponse } : {}),
+      });
       await say(
-        convLangRef.current === "ml"
-          ? "ക്ഷമിക്കണം, അപേക്ഷ സമർപ്പിക്കുന്നതിൽ പിശക് സംഭവിച്ചു."
-          : "Sorry, something went wrong while submitting your application."
+        service.isFreeService
+          ? convLangRef.current === "ml"
+            ? "അപേക്ഷ സമർപ്പിച്ചിട്ടില്ല. താഴെയുള്ള ബട്ടൺ ഉപയോഗിച്ച് വീണ്ടും ശ്രമിക്കുക."
+            : "Your application has not been submitted. Use the button below to retry."
+          : convLangRef.current === "ml"
+            ? "പേയ്മെന്റ് പൂർത്തിയായിട്ടില്ല, അതിനാൽ അപേക്ഷ സമർപ്പിച്ചിട്ടില്ല. താഴെയുള്ള ബട്ടൺ ഉപയോഗിച്ച് വീണ്ടും ശ്രമിക്കുക."
+            : "Payment is not confirmed, so your application has not been submitted. Use the button below to retry."
       );
       setCallState("ended");
+    } finally {
+      setPaymentBusy(false);
     }
+  };
+
+  const retryPayment = () => {
+    if (pendingPayment) submitApplication(pendingPayment.service, pendingPayment);
   };
 
   const endCallGracefully = async () => {
@@ -543,7 +700,23 @@ export default function VoiceAssistant({ lang, setLang }) {
               📞 {t.startCall}
             </button>
           )}
-          {(callState === "active" || callState === "listening") && (
+          {paymentBusy && (
+            <p className="assistant-payment-status" role="status">
+              {currentService?.isFreeService
+                ? convLang === "ml" ? "അപേക്ഷ സമർപ്പിക്കുന്നു…" : "Submitting application…"
+                : convLang === "ml" ? "പേയ്മെന്റ് സുരക്ഷിതമായി പരിശോധിക്കുന്നു…" : "Processing secure payment…"}
+            </p>
+          )}
+          {paymentError && <p className="assistant-payment-error" role="alert">{paymentError}</p>}
+          {pendingPayment && !paymentBusy && (
+            <button className="btn btn-outline assistant-payment-retry" onClick={retryPayment}>
+              {pendingPayment.service.isFreeService
+                ? convLang === "ml" ? "അപേക്ഷ വീണ്ടും സമർപ്പിക്കുക" : "Retry submission"
+                : convLang === "ml" ? "പേയ്മെന്റ് വീണ്ടും ശ്രമിക്കുക" : "Retry payment"}
+            </button>
+          )}
+
+          {(callState === "active" || callState === "listening") && !paymentBusy && (
             <button className="btn btn-danger" onClick={endCall} style={{ width: "100%" }}>
               {t.endCall}
             </button>
@@ -625,7 +798,7 @@ export default function VoiceAssistant({ lang, setLang }) {
             <div ref={conversationEndRef} />
           </div>
 
-          {(callState === "active" || callState === "listening") && (
+          {(callState === "active" || callState === "listening") && !paymentBusy && (
             <div className="text-fallback">
               <input
                 type="text"

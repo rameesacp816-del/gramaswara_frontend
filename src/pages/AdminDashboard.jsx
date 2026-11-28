@@ -297,6 +297,23 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
                 <div><dt>Service</dt><dd>{lang === "ml" ? selected.serviceName_ml || selected.serviceName_en : selected.serviceName_en}</dd></div>
                 <div><dt>Phone</dt><dd>{selected.callerPhone || "—"}</dd></div>
                 <div><dt>Submitted</dt><dd>{new Date(selected.createdAt).toLocaleString()}</dd></div>
+                {selected.payment && (
+                  <>
+                    <div>
+                      <dt>Payment</dt>
+                      <dd>{selected.payment.status === "paid" ? "Paid" : "Not required"}</dd>
+                    </div>
+                    {selected.payment.status === "paid" && (
+                      <>
+                        <div>
+                          <dt>Amount</dt>
+                          <dd>₹{(selected.payment.amountPaise / 100).toFixed(2)}</dd>
+                        </div>
+                        <div><dt>Razorpay payment ID</dt><dd>{selected.payment.paymentId}</dd></div>
+                      </>
+                    )}
+                  </>
+                )}
                 {selected.answers && Object.entries(selected.answers).map(([key, value]) => (
                   <div key={key}><dt>{key}</dt><dd>{String(value)}</dd></div>
                 ))}
