@@ -14,6 +14,7 @@ import AdminServices from "./pages/AdminServices";
 import AdminCategories from "./pages/AdminCategories";
 import AdminFees from "./pages/AdminFees";
 import AdminRevenue from "./pages/AdminRevenue";
+import AdminCitizens from "./pages/AdminCitizens";
 import CitizenLogin from "./pages/CitizenLogin";
 import CitizenRegister from "./pages/CitizenRegister";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -94,6 +95,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AdminRevenue lang={lang} />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/officer/citizens"
+            element={
+              <ProtectedRoute>
+                <AdminCitizens />
               </ProtectedRoute>
             }
           />

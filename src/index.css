@@ -1049,6 +1049,45 @@ th {
 .service-details-form-section { margin: 20px 0; padding: 16px; border: 1px solid var(--color-border); border-radius: 10px; background: #fbfcfb; }
 .service-details-form-section h3 { margin: 0 0 16px; color: #183e2f; font-size: 0.95rem; }
 
+.citizen-management-panel { overflow: hidden; border: 1px solid #dfe6df; border-radius: 12px; background: #fff; }
+.citizen-management-panel .applications-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px; border-bottom: 1px solid #edf0ed; flex-wrap: wrap; }
+.citizen-management-panel .applications-toolbar h2 { margin: 0; font-size: 1rem; }
+.citizen-management-panel .applications-toolbar p { margin: 5px 0 0; color: #81897f; font-size: 0.8rem; }
+.citizen-management-panel .search-box { display: flex; width: min(100%, 340px); min-height: 40px; align-items: center; gap: 8px; border: 1px solid #dfe5de; border-radius: 8px; padding: 0 10px; color: #697267; }
+.citizen-management-panel .search-box input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #20251f; font: inherit; font-size: 0.82rem; }
+.citizen-management-panel .panel-state { min-height: 150px; padding: 28px 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #697267; text-align: center; }
+.citizen-management-panel .panel-state strong { color: #303a31; }
+.citizen-management-panel .panel-error { color: #a84d45; }
+.citizen-table-wrap { overflow-x: auto; }
+.citizen-table { min-width: 860px; }
+.citizen-table { width: 100%; border-collapse: collapse; text-align: left; }
+.citizen-table th { padding: 12px 14px; background: #f7f9f7; color: #697267; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.citizen-table td { padding: 14px; border-top: 1px solid #edf0ed; color: #4a544a; font-size: 0.82rem; white-space: nowrap; }
+.citizen-table td:first-child strong { color: #253027; }
+.citizen-status { display: inline-flex; align-items: center; border-radius: 999px; padding: 5px 9px; font-size: 0.72rem; font-weight: 700; }
+.citizen-status.active { background: #e7f1ea; color: #28704f; }
+.citizen-status.suspended { background: #fae8e5; color: #a84d45; }
+.citizen-row-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.citizen-row-actions button { min-height: 32px; border: 1px solid #dfe5de; border-radius: 7px; padding: 0 9px; background: #fff; color: #28704f; cursor: pointer; font: inherit; font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+.citizen-row-actions button:hover { border-color: #a9c5b0; background: #f7faf7; }
+.citizen-row-actions button.suspend-action { color: #a84d45; }
+.citizen-row-actions button.suspend-action:hover { border-color: #e5bcb6; background: #fff8f7; }
+.citizen-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px 18px; color: #697267; font-size: 0.82rem; }
+.citizen-pagination > div { display: flex; gap: 8px; }
+.citizen-pagination .btn { min-height: 36px; }
+.citizen-profile-form { grid-template-columns: 1fr; }
+.citizen-management-backdrop { position: fixed; inset: 0; z-index: 49; border: 0; background: rgba(15, 28, 19, 0.38); cursor: pointer; }
+.citizen-profile-modal .detail-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px; border-bottom: 1px solid #edf0ed; }
+.citizen-profile-modal .detail-header span { color: #81897f; font-size: 0.78rem; }
+.citizen-profile-modal .detail-header h2 { margin: 4px 0 0; color: #253027; font-size: 1.15rem; }
+.citizen-profile-modal .detail-header button { width: 34px; height: 34px; border: 0; border-radius: 7px; background: #f1f4f1; color: #4a544a; cursor: pointer; font-size: 1.25rem; }
+
+@media (max-width: 560px) {
+  .citizen-pagination { align-items: flex-start; flex-direction: column; }
+  .citizen-pagination > div { width: 100%; }
+  .citizen-pagination .btn { flex: 1; }
+}
+
 /* ---------- Public service details ---------- */
 .service-detail-page { min-height: 70vh; padding: 42px 0 64px; background: #f2f7f0; color: #23392b; }
 .service-detail-container { max-width: 980px; }
