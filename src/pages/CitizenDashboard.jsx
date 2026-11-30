@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import citizenApi from "../api/citizen";
 
 export default function CitizenDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [citizen, setCitizen] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -79,6 +80,12 @@ export default function CitizenDashboard() {
           {error}
           {!citizen && <button type="button" onClick={loadProfile}>Try again</button>}
         </div>
+      )}
+
+      {location.state?.registrationSuccess && (
+        <p className="citizen-form-message citizen-form-message--success" role="status">
+          {location.state.registrationSuccess}
+        </p>
       )}
 
       <section className="citizen-profile-card" aria-labelledby="citizen-profile-title">

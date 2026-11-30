@@ -2056,6 +2056,35 @@ body:has(.service-detail-page--guidance) .navbar .brand-mark { display: none; }
   gap: 15px;
 }
 
+.citizen-otp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-top: 18px;
+}
+
+.citizen-otp-link {
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: var(--citizen-green-dark);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.citizen-otp-link:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.citizen-otp-link:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .citizen-auth-form--register > .citizen-terms-checkbox,
 .citizen-auth-form--register > .citizen-form-message,
 .citizen-auth-form--register > .citizen-submit-button {

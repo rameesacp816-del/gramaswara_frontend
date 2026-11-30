@@ -18,7 +18,7 @@ export default function CitizenLogin() {
     setLoading(true);
     try {
       await citizenApi.post("/auth/citizen/login", { email, password, rememberMe });
-      navigate("/dashboard", { replace: true });
+      navigate("/", { replace: true });
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to sign in right now. Please try again.");
     } finally {
