@@ -246,12 +246,16 @@ export default function AdminCategories({ lang }) {
                 <p>{filteredCategories.length} of {categories.length} categories</p>
               </div>
               <div className="applications-controls">
-                <label className="search-box">
-                  <span>⌕</span>
+                <label className="search-box officer-list-search">
+                  <svg className="officer-list-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.8" cy="10.8" r="6.8" />
+                    <path d="m16 16 4.2 4.2" />
+                  </svg>
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search categories or services"
+                    placeholder="Search categories or services..."
+                    aria-label="Search categories or services"
                   />
                 </label>
                 <select className="panel-select" value={filter} onChange={(event) => setFilter(event.target.value)}>

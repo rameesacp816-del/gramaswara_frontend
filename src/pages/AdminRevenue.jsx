@@ -164,11 +164,15 @@ export default function AdminRevenue({ lang }) {
             </div>
             <form className="revenue-filters" onSubmit={applyFilters}>
               <label className="search-box revenue-search">
-                <span>⌕</span>
+                <svg className="revenue-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 4.2 4.2" />
+                </svg>
                 <input
                   value={filters.search}
                   onChange={(event) => updateFilter("search", event.target.value)}
-                  placeholder="Search application, service or payment ID"
+                  placeholder="Search application or service..."
+                  aria-label="Search application or service"
                   maxLength={100}
                 />
               </label>

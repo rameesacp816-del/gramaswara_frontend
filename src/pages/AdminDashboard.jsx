@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import OfficerSidebar from "../components/OfficerSidebar";
@@ -11,6 +11,83 @@ const STATUS_CLASS = {
   Rejected: "rejected",
 };
 
+const ANALYTICS_METRICS = [
+  { key: "total", label: "Total Applications" },
+  { key: "submitted", label: "Submitted", status: "Submitted" },
+  { key: "pending", label: "Pending Verification", status: "Pending Verification" },
+  { key: "verified", label: "Verified", status: "Verified" },
+  { key: "rejected", label: "Rejected", status: "Rejected" },
+];
+
+const DATE_FILTERS = [
+  { value: "today", label: "Today" },
+  { value: "week", label: "This Week" },
+  { value: "month", label: "This Month" },
+  { value: "all", label: "All Time" },
+];
+
+function getDateFilterStart(filter) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+
+  if (filter === "week") {
+    const daysSinceMonday = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - daysSinceMonday);
+  } else if (filter === "month") {
+    start.setDate(1);
+  }
+
+  return filter === "all" ? null : start;
+}
+
+function getCitizenName(application) {
+  const answers = application.answers;
+  if (!answers || typeof answers !== "object") return "—";
+
+  const preferredKeys = [
+    "full_name",
+    "applicant_name",
+    "citizen_name",
+    "fullName",
+    "applicantName",
+    "name",
+    "beneficiary_name",
+    "child_name",
+    "deceased_name",
+  ];
+  for (const key of preferredKeys) {
+    const value = answers[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+
+  const namedAnswer = Object.entries(answers).find(([key, value]) =>
+    /^(applicant|citizen|full)_?name$/i.test(key.replace(/[-\s]/g, "_")) &&
+    typeof value === "string" &&
+    value.trim()
+  );
+  return namedAnswer ? namedAnswer[1].trim() : "—";
+}
+
+function smoothLinePath(points) {
+  if (!points.length) return "";
+  return points.reduce((path, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`;
+
+    const previous = points[index - 1];
+    const previousPrevious = points[index - 2] || previous;
+    const next = points[index + 1] || point;
+    const controlOne = {
+      x: previous.x + (point.x - previousPrevious.x) / 6,
+      y: previous.y + (point.y - previousPrevious.y) / 6,
+    };
+    const controlTwo = {
+      x: point.x - (next.x - previous.x) / 6,
+      y: point.y - (next.y - previous.y) / 6,
+    };
+    return `${path} C ${controlOne.x} ${controlOne.y}, ${controlTwo.x} ${controlTwo.y}, ${point.x} ${point.y}`;
+  }, "");
+}
+
 export default function AdminDashboard({ lang, view = "dashboard" }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,21 +98,24 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [analyticsDateFilter, setAnalyticsDateFilter] = useState("all");
+  const [analyticsMetric, setAnalyticsMetric] = useState("total");
+  const [hoveredMetric, setHoveredMetric] = useState(null);
   const adminName = localStorage.getItem("gramaswara_admin_name") || "Officer";
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     localStorage.removeItem("gramaswara_admin_token");
     localStorage.removeItem("gramaswara_admin_name");
     navigate("/officer/login");
-  };
+  }, [navigate]);
 
   const openApplications = (status = "") => {
     setSidebarOpen(false);
     navigate("/officer/applications", { state: status ? { status } : null });
   };
 
-  const load = () => {
-    setLoading(true);
+  const load = useCallback((silent = false) => {
+    if (!silent) setLoading(true);
     setError("");
     api
       .get("/applications", { params: statusFilter ? { status: statusFilter } : {} })
@@ -49,10 +129,20 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
         if (err.response?.status === 401) handleLogout();
         else setError("Failed to load applications.");
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (!silent) setLoading(false);
+      });
+  }, [handleLogout, statusFilter]);
 
-  useEffect(load, [statusFilter]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (view !== "dashboard") return undefined;
+    const intervalId = window.setInterval(() => load(true), 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [load, view]);
 
   useEffect(() => {
     setStatusFilter(location.state?.status || "");
@@ -93,6 +183,47 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
     });
     return result;
   }, [applications]);
+
+  const dateFilteredApplications = useMemo(() => {
+    const start = getDateFilterStart(analyticsDateFilter);
+    if (!start) return applications;
+    return applications.filter((app) => {
+      const createdAt = new Date(app.createdAt);
+      return !Number.isNaN(createdAt.getTime()) && createdAt >= start;
+    });
+  }, [analyticsDateFilter, applications]);
+
+  const analyticsCounts = useMemo(() => {
+    const result = {
+      total: dateFilteredApplications.length,
+      submitted: 0,
+      pending: 0,
+      verified: 0,
+      rejected: 0,
+    };
+    dateFilteredApplications.forEach((app) => {
+      if (app.status === "Submitted") result.submitted += 1;
+      if (app.status === "Pending Verification") result.pending += 1;
+      if (app.status === "Verified") result.verified += 1;
+      if (app.status === "Rejected") result.rejected += 1;
+    });
+    return result;
+  }, [dateFilteredApplications]);
+
+  const selectedMetric = ANALYTICS_METRICS.find((metric) => metric.key === analyticsMetric);
+  const analyticsApplications = dateFilteredApplications.filter((app) =>
+    !selectedMetric?.status || app.status === selectedMetric.status
+  );
+  const graphMax = Math.max(1, ...ANALYTICS_METRICS.map((metric) => analyticsCounts[metric.key]));
+  const chartPoints = ANALYTICS_METRICS.map((metric, index) => ({
+    ...metric,
+    value: analyticsCounts[metric.key],
+    x: 70 + index * 185,
+    y: 218 - (analyticsCounts[metric.key] / graphMax) * 166,
+  }));
+  const hoveredMetricData = chartPoints.find((point) => point.key === hoveredMetric);
+  const graphPath = smoothLinePath(chartPoints);
+  const graphTicks = [...new Set([0, Math.round(graphMax / 2), graphMax])].sort((a, b) => a - b);
 
   return (
     <div className="officer-panel">
@@ -148,7 +279,164 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
           </div>
 
           {view === "dashboard" ? (
-            <div className="dashboard-grid">
+            <>
+              {error && <div className="panel-state panel-error" role="alert">{error}</div>}
+
+              <section className="applications-panel application-analytics-panel">
+                <div className="analytics-heading">
+                  <div>
+                    <h2>Application Analytics</h2>
+                    <p>Application counts by current status</p>
+                  </div>
+                  <label className="analytics-date-filter">
+                    <span>Date range</span>
+                    <select
+                      value={analyticsDateFilter}
+                      onChange={(event) => setAnalyticsDateFilter(event.target.value)}
+                      aria-label="Filter analytics by date range"
+                    >
+                      {DATE_FILTERS.map((filter) => (
+                        <option key={filter.value} value={filter.value}>{filter.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="analytics-chart-wrap">
+                  {loading && applications.length === 0 ? (
+                    <div className="analytics-state" role="status">Loading application analytics…</div>
+                  ) : error && applications.length === 0 ? (
+                    <div className="analytics-state" role="alert">Application analytics could not be loaded.</div>
+                  ) : (
+                    <>
+                      {hoveredMetricData && (
+                        <div
+                          className="analytics-tooltip"
+                          role="status"
+                          style={{ left: `${Math.min(83, Math.max(17, 8 + chartPoints.findIndex((point) => point.key === hoveredMetric) * 21))}%` }}
+                        >
+                          <strong>{hoveredMetricData.label}</strong>
+                          <span>{hoveredMetricData.value} applications</span>
+                        </div>
+                      )}
+                      <svg
+                        className="application-analytics-chart"
+                        viewBox="0 0 880 290"
+                        role="group"
+                        aria-label="Interactive line graph of total applications and application status counts"
+                      >
+                        {graphTicks.map((tick) => {
+                          const y = 218 - (tick / graphMax) * 166;
+                          return (
+                            <g key={tick} className="analytics-gridline">
+                              <line x1="58" x2="822" y1={y} y2={y} />
+                              <text x="44" y={y + 4} textAnchor="end">{tick}</text>
+                            </g>
+                          );
+                        })}
+                        <line className="analytics-axis" x1="58" x2="822" y1="218" y2="218" />
+                        <path className="analytics-line" d={graphPath} />
+                        {chartPoints.map((point) => {
+                          const labelLines = point.label === "Total Applications"
+                            ? ["Total", "Applications"]
+                            : point.label === "Pending Verification"
+                              ? ["Pending", "Verification"]
+                              : [point.label];
+                          return (
+                            <g key={point.key}>
+                              <g
+                                className={`analytics-point${analyticsMetric === point.key ? " selected" : ""}`}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`${point.label}: ${point.value} applications. Select to view records.`}
+                                aria-pressed={analyticsMetric === point.key}
+                                onClick={() => setAnalyticsMetric(point.key)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    setAnalyticsMetric(point.key);
+                                  }
+                                }}
+                                onMouseEnter={() => setHoveredMetric(point.key)}
+                                onMouseLeave={() => setHoveredMetric(null)}
+                                onFocus={() => setHoveredMetric(point.key)}
+                                onBlur={() => setHoveredMetric(null)}
+                              >
+                                <title>{point.label}: {point.value} applications</title>
+                                <circle className="analytics-point-hit-area" cx={point.x} cy={point.y} r="22" />
+                                <circle className="analytics-point-outer" cx={point.x} cy={point.y} r="8" />
+                                <circle className="analytics-point-inner" cx={point.x} cy={point.y} r="4" />
+                              </g>
+                              <text className="analytics-count-label" x={point.x} y={point.y - 15} textAnchor="middle">
+                                {point.value}
+                              </text>
+                              <text className="analytics-category-label" x={point.x} y="246" textAnchor="middle">
+                                {labelLines.map((line, lineIndex) => (
+                                  <tspan key={line} x={point.x} dy={lineIndex === 0 ? 0 : 14}>{line}</tspan>
+                                ))}
+                              </text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    </>
+                  )}
+                </div>
+
+                <div className="analytics-records">
+                  <div className="analytics-records-heading">
+                    <div>
+                      <h3>{selectedMetric?.label || "Applications"}</h3>
+                      <p>{analyticsApplications.length} matching applications</p>
+                    </div>
+                  </div>
+                  {loading && applications.length === 0 ? (
+                    <div className="analytics-state">Loading application records…</div>
+                  ) : error && applications.length === 0 ? (
+                    <div className="analytics-state" role="alert">Application records could not be loaded.</div>
+                  ) : analyticsApplications.length === 0 ? (
+                    <div className="analytics-state">No applications found for this selection.</div>
+                  ) : (
+                    <div className="analytics-table-wrap">
+                      <table className="analytics-table">
+                        <thead>
+                          <tr>
+                            <th>Application ID</th>
+                            <th>Citizen Name</th>
+                            <th>Service Name</th>
+                            <th>Submission Date</th>
+                            <th>Current Status</th>
+                            <th aria-label="Actions"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {analyticsApplications.map((app) => (
+                            <tr key={app._id}>
+                              <td><strong className="app-id">{app.applicationId}</strong></td>
+                              <td>{getCitizenName(app)}</td>
+                              <td>{lang === "ml" ? app.serviceName_ml || app.serviceName_en : app.serviceName_en}</td>
+                              <td>{app.createdAt ? new Date(app.createdAt).toLocaleString() : "—"}</td>
+                              <td><span className={`status-pill ${STATUS_CLASS[app.status] || ""}`}>{app.status}</span></td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="analytics-view-button"
+                                  onClick={() => setSelected(app)}
+                                  aria-label={`View application ${app.applicationId}`}
+                                >
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <div className="dashboard-grid">
               <section className="applications-panel dashboard-status-panel">
                 <div className="applications-toolbar">
                   <div>
@@ -206,21 +494,26 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
                   </div>
                 )}
               </section>
-            </div>
+              </div>
+            </>
           ) : (
-            <section className="applications-panel">
+            <section className="applications-panel application-records-panel">
               <div className="applications-toolbar">
-                <div>
+                <div className="application-records-title">
                   <h2>Application records</h2>
                   <p>{filteredApplications.length} records shown</p>
                 </div>
                 <div className="applications-controls">
-                  <label className="search-box">
-                    <span>⌕</span>
+                  <label className="search-box officer-list-search">
+                    <svg className="officer-list-search-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.8" cy="10.8" r="6.8" />
+                      <path d="m16 16 4.2 4.2" />
+                    </svg>
                     <input
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search applications"
+                      placeholder="Search applications..."
+                      aria-label="Search applications"
                     />
                   </label>
                   <select
