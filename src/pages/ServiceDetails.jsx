@@ -325,12 +325,12 @@ export default function ServiceDetails({ lang }) {
   }, [serviceId, copy]);
 
   if (loading) {
-    return <main className="service-detail-page"><div className="container service-detail-state">{copy.loading}</div></main>;
+    return <main className={`service-detail-page ${lang === "ml" ? "ml-text" : ""}`}><div className="container service-detail-state">{copy.loading}</div></main>;
   }
 
   if (error || !service) {
     return (
-      <main className="service-detail-page">
+      <main className={`service-detail-page ${lang === "ml" ? "ml-text" : ""}`}>
         <div className="container service-detail-state" role="alert">{error || copy.notFound}</div>
       </main>
     );
@@ -363,7 +363,7 @@ export default function ServiceDetails({ lang }) {
   const icon = SERVICE_ICON_TYPES[service.key] || "file-text";
 
   return (
-    <main className="service-detail-page">
+    <main className={`service-detail-page ${lang === "ml" ? "ml-text" : ""}`}>
       <div className="container service-detail-container">
         <p className="service-detail-eyebrow">{copy.heading}</p>
         <header className="service-detail-hero">

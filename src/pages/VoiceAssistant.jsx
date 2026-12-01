@@ -609,7 +609,7 @@ export default function VoiceAssistant({ lang, setLang }) {
   };
 
   return (
-    <section className="section container">
+    <section className={`section container ${lang === "ml" ? "ml-text" : ""}`}>
       <div className="notice">{t.speechDisclaimer}</div>
 
       <div style={{ marginBottom: 12 }}>

@@ -4,11 +4,25 @@ import api from "../api/axios";
 import OfficerSidebar from "../components/OfficerSidebar";
 
 const STATUS_OPTIONS = ["Pending Verification", "Verified", "Submitted", "Rejected"];
+const APPLICATION_FILTER_STATUS_OPTIONS = [
+  "Pending Verification",
+  "Verified",
+  "Under Processing",
+  "Documents Required",
+  "Approved",
+  "Rejected",
+  "Completed",
+  "Submitted",
+];
 const STATUS_CLASS = {
   "Pending Verification": "pending",
   Verified: "verified",
   Submitted: "submitted",
+  "Under Processing": "processing",
+  "Documents Required": "documents-required",
+  Approved: "approved",
   Rejected: "rejected",
+  Completed: "completed",
 };
 
 const ANALYTICS_METRICS = [
@@ -522,7 +536,7 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
                     onChange={(e) => setStatusFilter(e.target.value)}
                   >
                     <option value="">All statuses</option>
-                    {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+                    {APPLICATION_FILTER_STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
                   </select>
                 </div>
               </div>
@@ -548,20 +562,29 @@ export default function AdminDashboard({ lang, view = "dashboard" }) {
                         <th>Phone</th>
                         <th>Submitted</th>
                         <th>Status</th>
-                        <th aria-label="Actions"></th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredApplications.map((app) => (
-                        <tr key={app._id} onClick={() => setSelected(app)}>
+                        <tr
+                          key={app._id}
+                          className="application-row-clickable"
+                          tabIndex={0}
+                          role="link"
+                          aria-label={`Open application ${app.applicationId}`}
+                          onClick={() => navigate(`/officer/applications/${encodeURIComponent(app.applicationId || app._id)}`)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              navigate(`/officer/applications/${encodeURIComponent(app.applicationId || app._id)}`);
+                            }
+                          }}
+                        >
                           <td><strong className="app-id">{app.applicationId}</strong></td>
                           <td>{lang === "ml" ? app.serviceName_ml || app.serviceName_en : app.serviceName_en}</td>
                           <td>{app.callerPhone || "—"}</td>
                           <td>{new Date(app.createdAt).toLocaleDateString()}</td>
-                          <td><span className={`status-pill ${STATUS_CLASS[app.status]}`}>{app.status}</span></td>
-                          <td>
-                            <button className="row-action" onClick={(e) => { e.stopPropagation(); setSelected(app); }}>›</button>
-                          </td>
+                          <td><span className={`status-pill ${STATUS_CLASS[app.status] || ""}`}>{app.status}</span></td>
                         </tr>
                       ))}
                     </tbody>

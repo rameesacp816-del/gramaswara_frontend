@@ -29,7 +29,7 @@ export default function Home({ lang }) {
       <section className="hero">
         <div className="container hero-inner">
           <div>
-            <span className="eyebrow">Gramaswara · Voice-First e-Governance</span>
+            <span className={`eyebrow ${lang === "ml" ? "ml-text" : ""}`}>{t.heroEyebrow}</span>
             <h1 className={lang === "ml" ? "ml-text" : ""}>{t.heroTitle}</h1>
             <p className={lang === "ml" ? "ml-text" : ""}>{t.heroSubtitle}</p>
             <div className="hero-actions">
@@ -57,11 +57,7 @@ export default function Home({ lang }) {
       <section className="section">
         <div className="container">
           <h2 className={`section-title ${lang === "ml" ? "ml-text" : ""}`}>{t.whyTitle}</h2>
-          <p className="section-subtitle">
-            {lang === "en"
-              ? "Built for elderly citizens, illiterate users, and anyone without reliable internet access."
-              : "പ്രായമായവർക്കും, സാക്ഷരതയില്ലാത്തവർക്കും, ഇന്റർനെറ്റ് ഇല്ലാത്തവർക്കും വേണ്ടി രൂപകൽപ്പന ചെയ്തത്."}
-          </p>
+          <p className={`section-subtitle ${lang === "ml" ? "ml-text" : ""}`}>{t.whySubtitle}</p>
           <div className="grid-3">
             {features.map((f) => (
               <div className="card" key={f.title}>

@@ -1,9 +1,10 @@
-export default function Footer() {
+import strings from "../i18n/strings";
+
+export default function Footer({ lang }) {
   return (
-    <footer className="footer">
+    <footer className={`footer${lang === "ml" ? " ml-text" : ""}`}>
       <div className="container">
-        Gramaswara — An AI-Powered Voice-Based Panchayat Service System for Rural
-        Communities. Academic project prototype, {new Date().getFullYear()}.
+        Gramaswara — {strings[lang].footerDescription} {new Date().getFullYear()}.
       </div>
     </footer>
   );

@@ -4,7 +4,7 @@ import citizenApi from "../api/citizen";
 import CitizenAuthLayout from "../components/CitizenAuthLayout";
 import PasswordInput from "../components/PasswordInput";
 
-export default function CitizenLogin() {
+export default function CitizenLogin({ onLogin }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -17,7 +17,8 @@ export default function CitizenLogin() {
     setError("");
     setLoading(true);
     try {
-      await citizenApi.post("/auth/citizen/login", { email, password, rememberMe });
+      const response = await citizenApi.post("/auth/citizen/login", { email, password, rememberMe });
+      onLogin(response.data.citizen);
       navigate("/", { replace: true });
     } catch (requestError) {
       setError(requestError.response?.data?.message || "Unable to sign in right now. Please try again.");

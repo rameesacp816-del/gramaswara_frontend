@@ -6,11 +6,25 @@ const STATUS_CLASS = {
   "Pending Verification": "pending",
   Verified: "verified",
   Submitted: "submitted",
+  "Under Processing": "processing",
+  "Documents Required": "documents-required",
+  Approved: "approved",
   Rejected: "rejected",
+  Completed: "completed",
 };
 
 export default function TrackApplication({ lang }) {
   const t = strings[lang];
+  const statusLabels = {
+    "Pending Verification": lang === "ml" ? "പരിശോധന കാത്തിരിക്കുന്നു" : "Pending Verification",
+    Verified: lang === "ml" ? "പരിശോധിച്ചു" : "Verified",
+    Submitted: lang === "ml" ? "സമർപ്പിച്ചു" : "Submitted",
+    "Under Processing": lang === "ml" ? "നടപടിയിലാണ്" : "Under Processing",
+    "Documents Required": lang === "ml" ? "രേഖകൾ ആവശ്യമാണ്" : "Documents Required",
+    Approved: lang === "ml" ? "അംഗീകരിച്ചു" : "Approved",
+    Rejected: lang === "ml" ? "നിരസിച്ചു" : "Rejected",
+    Completed: lang === "ml" ? "പൂർത്തിയായി" : "Completed",
+  };
   const [applicationId, setApplicationId] = useState("");
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -28,8 +42,8 @@ export default function TrackApplication({ lang }) {
     } catch (err) {
       setError(
         err.response?.status === 404
-          ? "No application found with that ID. Please check and try again."
-          : "Something went wrong. Please try again."
+          ? t.trackNotFound
+          : t.trackError
       );
     } finally {
       setLoading(false);
@@ -37,7 +51,7 @@ export default function TrackApplication({ lang }) {
   };
 
   return (
-    <section className="section container">
+    <section className={`section container ${lang === "ml" ? "ml-text" : ""}`}>
       <div className="panel">
         <h2 className={lang === "ml" ? "ml-text" : ""} style={{ marginTop: 0 }}>
           {t.trackTitle}
@@ -47,12 +61,13 @@ export default function TrackApplication({ lang }) {
             <input
               type="text"
               placeholder={t.trackPlaceholder}
+              aria-label={t.trackPlaceholder}
               value={applicationId}
               onChange={(e) => setApplicationId(e.target.value)}
             />
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: "100%" }}>
-            {loading ? "..." : t.trackButton}
+            {loading ? (lang === "ml" ? "പരിശോധിക്കുന്നു…" : "Checking…") : t.trackButton}
           </button>
         </form>
 
@@ -66,13 +81,13 @@ export default function TrackApplication({ lang }) {
             <h3 style={{ margin: "0 0 10px" }} className={lang === "ml" ? "ml-text" : ""}>
               {lang === "ml" ? result.serviceName_ml : result.serviceName_en}
             </h3>
-            <span className={`status-pill ${STATUS_CLASS[result.status]}`}>{result.status}</span>
+            <span className={`status-pill ${STATUS_CLASS[result.status] || ""}`}>{statusLabels[result.status] || result.status}</span>
             {result.payment && (
               <p style={{ marginTop: 14, fontSize: "0.88rem" }}>
-                <strong>{lang === "ml" ? "പേയ്മെന്റ്:" : "Payment:"}</strong>{" "}
+                <strong>{t.payment}:</strong>{" "}
                 {result.payment.status === "paid"
-                  ? `${lang === "ml" ? "അടച്ചു" : "Paid"} · ₹${(result.payment.amountPaise / 100).toFixed(2)}`
-                  : lang === "ml" ? "ആവശ്യമില്ല" : "Not required"}
+                  ? `${t.paid} · ₹${(result.payment.amountPaise / 100).toFixed(2)}`
+                  : t.notRequired}
               </p>
             )}
             {result.remarks && (
@@ -81,7 +96,7 @@ export default function TrackApplication({ lang }) {
               </p>
             )}
             <p style={{ marginTop: 14, fontSize: "0.8rem", color: "var(--color-ink-soft)" }}>
-              Submitted: {new Date(result.createdAt).toLocaleString()}
+              {t.submitted}: {new Date(result.createdAt).toLocaleString(lang === "ml" ? "ml-IN" : "en-IN")}
             </p>
           </div>
         )}

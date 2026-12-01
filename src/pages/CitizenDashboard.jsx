@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import citizenApi from "../api/citizen";
 
-export default function CitizenDashboard() {
+export default function CitizenDashboard({ onAuthChange }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [citizen, setCitizen] = useState(null);
@@ -17,10 +17,12 @@ export default function CitizenDashboard() {
     try {
       const response = await citizenApi.get("/auth/citizen/me");
       setCitizen(response.data.citizen);
+      onAuthChange?.(response.data.citizen);
       setUnauthorized(false);
     } catch (requestError) {
       if (requestError.response?.status === 401) {
         setCitizen(null);
+        onAuthChange?.(null);
         setUnauthorized(true);
       } else {
         setError("We couldn’t load your profile. Please try again.");
@@ -40,6 +42,7 @@ export default function CitizenDashboard() {
     try {
       await citizenApi.post("/auth/citizen/logout");
       setCitizen(null);
+      onAuthChange?.(null);
       navigate("/login", { replace: true });
     } catch {
       setError("We couldn’t sign you out. Please check your connection and try again.");
